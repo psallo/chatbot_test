@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="kr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Chatbot Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        .container { max-width: 1200px; margin: auto; }
+        .chatwrapper { padding: 10px 10px; width: 100%; height: 100dvh; }
+        .chatBox { width: 100%; height: 600px; overflow-y: auto; border: 1px solid #ccc; border-radius: 10px; background-color: #eee; padding: 10px 10px; display: flex; flex-direction: column; }
+        .chatInput { width: 100%; height: 35px; margin-top: 5px; }
+        .chatBtnWrap { display: flex; justify-content: flex-end; }
+        button.submit { width: 70px; height: 35px; margin-top: 5px; cursor: pointer; }
+        .chatBuble { max-width: 80%; border-radius: 7px; padding: 10px; margin-top: 10px; }
+        .user { color: white; background-color: #008000; align-self: flex-end }
+        .ai { color: black; background-color: #ccc; align-self: flex-start }
+        .typing .dots::after { content: ""; display: inline-block; width: 1.2em; animation: dots 1s steps(4, end) infinite; }
+            @keyframes dots {
+              0%   { content: ""; }
+              25%  { content: "."; }
+              50%  { content: ".."; }
+              75%  { content: "..."; }
+              100% { content: ""; }
+            }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="chatwrapper">
+            <h2>Chatbot</h2>
+            <div id="chatBox" class="chatBox"></div>
+            <input type="text" id="chatInput" class="chatInput" placeholder="메시지를 입력하세요."/>
+            <div class="chatBtnWrap">
+                <button class="submit" id="sendBtn">입력</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const chatBox = document.getElementById("chatBox")
+        const chatInput = document.getElementById("chatInput")
+        const sendBtn = document.getElementById("sendBtn")
+
+        sendBtn.addEventListener("click", sendChat);
+
+        chatInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") sendChat();
+        });
+
+        async function chatList() {
+            response = await axios.get("/chat-list/default")
+            list = response.data.list
+            chatBox.innerHTML = ""
+
+            for (msg of list) {
+                if (msg.role == "user") {
+                    chatBox.innerHTML += `<div class="chatBuble user"><strong>나: </strong>${msg.content}</div>`
+                } else if (msg.role == "assistant") {
+                    chatBox.innerHTML += `<div class="chatBuble ai"><strong>AI :</strong>${msg.content}</div>`
+                }
+            chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+        function createTypingBubble() {
+            const el = document.createElement("div");
+            el.className = "chatBuble ai typing";
+            el.innerHTML = `<strong>AI : </strong><span class="dots"></span>`;
+            chatBox.appendChild(el);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return el;
+        }
+
+        function sendChat() {
+            message = chatInput.value.trim();
+            if (!message) return;
+            chatBox.innerHTML += `<div class="chatBuble user"><strong>나 : </strong>${message}</div>`
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const typingEl = createTypingBubble();
+
+            axios.post("/chat", {message, session_id : "default" }).then(res => {
+                    const reply = res.data.response ?? "";
+                    typingEl.classList.remove("typing");
+                    typingEl.innerHTML = `<strong>AI : </strong>${reply}`;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                })
+                .catch(err => {
+                    typingEl.classList.remove("typing");
+                    typingEl.innerHTML = `<strong>AI : </strong>에러가 발생했어요. 다시 시도해 주세요.`;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                    console.error(err);
+            });
+            chatInput.value = "";
+        }
+
+        window.onload = chatList;
+    </script>
+</body>
+</html>
